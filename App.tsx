@@ -10,10 +10,10 @@ import {
   YAxis, 
   LabelList
 } from 'recharts';
-import { UserRole, PortData, Berth, StorageUnit, Hold, ProductTonnage, ClientCargo, User, LogEntry, ShiftLogs, Ship, LineUpItem, SubCargoLineUp } from './types';
-import { generateOperationalInsight } from './services/geminiService';
-import { supabase } from './services/supabaseClient';
-import { Icons } from './components/Icons';
+import { UserRole, PortData, Berth, StorageUnit, Hold, ProductTonnage, ClientCargo, User, LogEntry, ShiftLogs, Ship, LineUpItem, SubCargoLineUp, KPI } from './types';
+import { generateOperationalInsight } from './geminiService';
+import { supabase } from './supabaseClient';
+import { Icons } from './Icons';
 
 // --- Visual Components ---
 
@@ -21,7 +21,7 @@ const ShiftLogTable = ({ logs }: { logs?: ShiftLogs }) => {
   if (!logs) return null;
 
   const renderLogRows = (entries: LogEntry[]) => {
-    if (entries.length === 0) return (
+    if (!entries || entries.length === 0) return (
       <tr><td colSpan={3} className="p-4 text-center text-slate-500 italic">Sem registros neste turno</td></tr>
     );
     return entries.map((entry, idx) => (
@@ -303,7 +303,7 @@ const BerthCard: React.FC<{ berth: Berth, onClick?: () => void }> = ({ berth, on
            <div className="bg-green-500/10 text-green-400 text-xs px-2.5 py-1 rounded-full border border-green-500/20 flex items-center gap-1.5 font-semibold"><div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>EM OPERAÇÃO</div>
         )}
         {berth.status === 'stopped' && (
-           <div className="bg-amber-500/10 text-amber-400 text-xs px-2.5 py-1 rounded-full border border-amber-500/20 flex items-center gap-1.5 font-semibold"><div className="w-2 h-2 rounded-full bg-amber-500"></div>OPERAÇÃO PARADA</div>
+           <div className="bg-amber-500/10 text-amber-400 text-xs px-2.5 py-1 rounded-full border border-green-500/20 flex items-center gap-1.5 font-semibold"><div className="w-2 h-2 rounded-full bg-amber-500"></div>OPERAÇÃO PARADA</div>
         )}
         {(berth.status === 'empty' || !berth.status) && (<div className="bg-slate-700 text-slate-400 text-xs px-2.5 py-1 rounded-full font-medium">VAZIO</div>)}
       </div>
@@ -463,7 +463,7 @@ const WarehouseStorage = ({ unit }: { unit: StorageUnit }) => {
 const LineUpView = ({ lineUp }: { lineUp: LineUpItem[] }) => {
   const formatNum = (n: number) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(n);
   
-  const berths = [
+  const berthsInfo = [
     { id: 'tgs-1-sul', name: 'TGS I SUL', prescript: 'LOA: 250m ::: DRAFT: 11,40m ::: DWT: 125kt' },
     { id: 'tgs-1-norte', name: 'TGS I NORTE', prescript: 'LOA: 200m ::: DRAFT: 11,40m ::: DWT: 125kt' },
     { id: 'tgs-2', name: 'TGS II', prescript: 'LOA: 200m ::: DRAFT: 12,00m ::: DWT: 80kt' } 
@@ -475,7 +475,7 @@ const LineUpView = ({ lineUp }: { lineUp: LineUpItem[] }) => {
         <Icons.List className="w-6 h-6" /> Line Up
       </div>
       <div className="bg-white rounded-b-lg overflow-hidden shadow-xl border border-slate-700">
-         {berths.map((berth) => {
+         {berthsInfo.map((berth) => {
              const items = lineUp.filter(i => i.berthId === berth.id);
              if (items.length === 0) return null;
 
@@ -516,20 +516,20 @@ const LineUpView = ({ lineUp }: { lineUp: LineUpItem[] }) => {
                                 <td className="p-3 border-r border-slate-300 align-top pt-3">{item.waitingDays.toFixed(2)}</td>
                                 <td className="p-0 border-r border-slate-300 align-top">
                                    <div className="flex flex-col w-full">
-                                      <div className={`p-3 font-bold ${item.subCargos.length > 1 ? 'border-b border-slate-300 bg-slate-200/50' : ''}`}>{formatNum(item.totalQuantity)}</div>
-                                      {item.subCargos.length > 1 && item.subCargos.map((sub, sIdx) => (<div key={sIdx} className="p-2 text-xs border-b border-slate-200 last:border-b-0">{formatNum(sub.quantity)}</div>))}
+                                      <div className={`p-3 font-bold ${item.subCargos && item.subCargos.length > 1 ? 'border-b border-slate-300 bg-slate-200/50' : ''}`}>{formatNum(item.totalQuantity)}</div>
+                                      {item.subCargos && item.subCargos.length > 1 && item.subCargos.map((sub, sIdx) => (<div key={sIdx} className="p-2 text-xs border-b border-slate-200 last:border-b-0">{formatNum(sub.quantity)}</div>))}
                                    </div>
                                 </td>
                                 <td className="p-0 border-r border-slate-300 align-top">
                                    <div className="flex flex-col w-full">
-                                      <div className={`p-3 font-bold ${item.subCargos.length > 1 ? 'border-b border-slate-300 bg-slate-200/50' : ''}`}>{item.subCargos.length === 1 ? item.subCargos[0].cargo : item.subCargos[0].cargo}</div>
-                                      {item.subCargos.length > 1 && item.subCargos.map((sub, sIdx) => (<div key={sIdx} className="p-2 text-xs border-b border-slate-200 last:border-b-0">{sub.cargo}</div>))}
+                                      <div className={`p-3 font-bold ${item.subCargos && item.subCargos.length > 1 ? 'border-b border-slate-300 bg-slate-200/50' : ''}`}>{item.subCargos && item.subCargos.length > 0 ? item.subCargos[0].cargo : '-'}</div>
+                                      {item.subCargos && item.subCargos.length > 1 && item.subCargos.map((sub, sIdx) => (<div key={sIdx} className="p-2 text-xs border-b border-slate-200 last:border-b-0">{sub.cargo}</div>))}
                                    </div>
                                 </td>
                                 <td className="p-3 border-r border-slate-300 align-top pt-3"><span className={`${item.draft >= 11.40 ? 'bg-[#ffeb3b] px-2 py-0.5 rounded shadow-sm text-slate-900 border border-yellow-400' : ''} font-bold inline-block`}>{item.draft.toFixed(2)} m</span></td>
                                 <td className="p-0 border-r border-slate-300 align-top">
                                    <div className="flex flex-col w-full">
-                                      {item.subCargos.length === 1 ? (<div className="p-3">{item.subCargos[0].consignee}</div>) : (<><div className="p-3 border-b border-slate-300 bg-slate-200/50 opacity-0 select-none">&nbsp;</div>{item.subCargos.map((sub, sIdx) => (<div key={sIdx} className="p-2 text-xs border-b border-slate-200 last:border-b-0">{sub.consignee}</div>))}</>)}
+                                      {item.subCargos && item.subCargos.length === 1 ? (<div className="p-3">{item.subCargos[0].consignee}</div>) : (<>{item.subCargos && item.subCargos.map((sub, sIdx) => (<div key={sIdx} className="p-2 text-xs border-b border-slate-200 last:border-b-0">{sub.consignee}</div>))}</>)}
                                    </div>
                                 </td>
                                 <td className="p-3 border-r border-slate-300 align-top font-bold pt-3">{item.agent}</td>
@@ -579,10 +579,10 @@ const OperationsView = ({ portData, onGenerateInsight }: { portData: PortData, o
                       <div className="bg-purple-600/20 p-3 rounded-lg"><Icons.AI className="w-6 h-6 text-purple-400" /></div>
                       <div className="flex-1">
                          <h3 className="text-lg font-bold text-white mb-2">Análise Operacional IA</h3>
-                         <p className="text-slate-300 text-sm leading-relaxed mb-4">{portData.aiSummary || 'Clique abaixo para gerar uma análise...'}</p>
+                         <p className="text-slate-300 text-sm leading-relaxed mb-4">{portData.aiSummary || 'Clique abaixo para gerar uma análise estratégica baseada nos dados atuais...'}</p>
                          <button onClick={onGenerateInsight} disabled={portData.isAiLoading} className="text-xs bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-lg font-bold transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                             {portData.isAiLoading ? <Icons.Clock className="w-3 h-3 animate-spin" /> : <Icons.AI className="w-3 h-3" />}
-                            {portData.isAiLoading ? 'Analisando...' : 'Gerar Nova Análise'}
+                            {portData.isAiLoading ? 'Analisando dados em tempo real...' : 'Gerar Nova Análise Estratégica'}
                          </button>
                       </div>
                    </div>
@@ -709,7 +709,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
                   users: prev.users.map(u => u.id === editingUser.id ? { ...u, username, password, role, assignedBerthId: role === UserRole.CLIENT ? assignedBerthId : undefined, clientName } : u)
               }));
               setEditingUser(null);
-              alert('Usuário atualizado!');
+              alert('Usuário atualizado no banco!');
             }
         } else {
             const newId = Date.now().toString();
@@ -719,7 +719,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
                    ...prev,
                    users: [...prev.users, { id: newId, username, password, role, assignedBerthId: role === UserRole.CLIENT ? assignedBerthId : undefined, clientName }]
                }));
-               alert('Usuário criado!');
+               alert('Usuário criado no banco!');
             }
         }
         (e.target as HTMLFormElement).reset();
@@ -742,10 +742,12 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
             performance: { realRate: Number(formData.get('realRate')), necRate: Number(formData.get('necRate')), rhythm: Number(formData.get('rhythm')) }
         };
         
-        const { error } = await supabase.from('kpis').update({ volume: newKpi.volume, performance: newKpi.performance }).eq('id', 1);
+        const { error } = await supabase.from('kpis').upsert({ id: 1, volume: newKpi.volume, performance: newKpi.performance });
         if (!error) {
            setPortData(prev => ({ ...prev, lastUpdated: new Date(), kpis: newKpi }));
-           alert("KPIs Updated!");
+           alert("KPIs salvos com sucesso!");
+        } else {
+           alert("Erro ao salvar KPIs: " + error.message);
         }
     };
 
@@ -760,7 +762,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
         const status = formData.get('status') as 'occupied' | 'stopped' | 'empty';
         let shipData: Ship | null = null;
 
-        if (shipName) {
+        if (shipName || status !== 'empty') {
             const currentHoldsCount = Number(formData.get('holds_count')) || 0;
             const holds: Hold[] = [];
             for (let i = 1; i <= currentHoldsCount; i++) {
@@ -799,14 +801,16 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
             const shift1Logs: LogEntry[] = [];
             let i1 = 0;
             while(formData.get(`log_shift1_${i1}_desc`) !== null) {
-              shift1Logs.push({ description: formData.get(`log_shift1_${i1}_desc`) as string, start: formData.get(`log_shift1_${i1}_start`) as string, end: formData.get(`log_shift1_${i1}_end`) as string });
+              const desc = formData.get(`log_shift1_${i1}_desc`) as string;
+              if (desc) shift1Logs.push({ description: desc, start: formData.get(`log_shift1_${i1}_start`) as string, end: formData.get(`log_shift1_${i1}_end`) as string });
               i1++;
             }
 
             const shift2Logs: LogEntry[] = [];
             let i2 = 0;
             while(formData.get(`log_shift2_${i2}_desc`) !== null) {
-              shift2Logs.push({ description: formData.get(`log_shift2_${i2}_desc`) as string, start: formData.get(`log_shift2_${i2}_start`) as string, end: formData.get(`log_shift2_${i2}_end`) as string });
+              const desc = formData.get(`log_shift2_${i2}_desc`) as string;
+              if (desc) shift2Logs.push({ description: desc, start: formData.get(`log_shift2_${i2}_start`) as string, end: formData.get(`log_shift2_${i2}_end`) as string });
               i2++;
             }
 
@@ -814,7 +818,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
             const accumulated = Number(formData.get('accumulated'));
 
             shipData = {
-                name: shipName,
+                name: shipName || 'Novo Navio',
                 etb: formData.get('etb') as string,
                 ets: formData.get('ets') as string,
                 manifest,
@@ -837,7 +841,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
             };
         }
 
-        const { error } = await supabase.from('berths').update({ status, ship_data: shipData }).eq('id', berthId);
+        const { error } = await supabase.from('berths').upsert({ id: berthId, name: currentBerth.name, status, ship_data: shipData });
         
         if (!error) {
            setPortData(prev => ({
@@ -845,7 +849,9 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
               lastUpdated: new Date(),
               berths: prev.berths.map(b => b.id === berthId ? { ...b, status: status || 'empty', ship: shipData } : b)
            }));
-           alert("Berth Data Updated!");
+           alert(`Dados do berço ${currentBerth.name} salvos!`);
+        } else {
+           alert("Erro ao salvar berço: " + error.message);
         }
     };
 
@@ -874,11 +880,11 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
         });
 
         for (const item of updatedStorage) {
-            await supabase.from('storage').update({ data: item }).eq('id', item.id);
+            await supabase.from('storage').upsert({ id: item.id, data: item });
         }
 
         setPortData(prev => ({ ...prev, storage: updatedStorage, lastUpdated: new Date() }));
-        alert("Estoque Atualizado!");
+        alert("Estoque salvo!");
     };
 
     const handleSaveLineUpItem = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -910,18 +916,25 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
             status: formData.get('status') as 'Berthed' | 'Expected',
             subCargos
         };
-        if (editingLineUpItem?.id) {
-             setPortData(prev => ({ ...prev, lineUp: prev.lineUp.map(item => item.id === id ? newItem : item) }));
+        
+        const { error } = await supabase.from('lineups').upsert({ id: newItem.id, data: newItem });
+        if (!error) {
+           if (editingLineUpItem?.id) {
+                setPortData(prev => ({ ...prev, lineUp: prev.lineUp.map(item => item.id === id ? newItem : item) }));
+           } else {
+                setPortData(prev => ({ ...prev, lineUp: [...prev.lineUp, newItem] }));
+           }
+           setEditingLineUpItem(null);
+           alert("Line Up atualizado!");
         } else {
-             setPortData(prev => ({ ...prev, lineUp: [...prev.lineUp, newItem] }));
+           alert("Erro ao salvar Line Up: " + error.message);
         }
-        setEditingLineUpItem(null);
     };
 
     const handleAddSubCargo = () => {
         setEditingLineUpItem(prev => {
             const current = prev || { id: '', berthId: 'tgs-1-sul', vessel: '', category: '', eta: '', etb: '', etc: '', waitingDays: 0, totalQuantity: 0, draft: 0, agent: '', status: 'Expected', subCargos: [] };
-            return { ...current, subCargos: [...current.subCargos, { quantity: 0, cargo: '', consignee: '' }] };
+            return { ...current, subCargos: [...(current.subCargos || []), { quantity: 0, cargo: '', consignee: '' }] };
         });
     };
 
@@ -933,7 +946,6 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
         setEditingLineUpItem(item || { id: '', berthId: 'tgs-1-sul', vessel: '', category: 'Handysize', eta: '', etb: '', etc: '', waitingDays: 0, totalQuantity: 0, draft: 0, agent: '', status: 'Expected', subCargos: [{ quantity: 0, cargo: '', consignee: '' }] });
     };
 
-    // Helper to ensure ship object exists for addition logic
     const ensureShip = (prev: PortData, bId: string) => {
       const b = prev.berths.find(x => x.id === bId);
       if (b && !b.ship) {
@@ -1029,7 +1041,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
                 <div className="space-y-1.5"><label className="text-xs text-slate-400 font-semibold uppercase">Prancha NEC</label><input name="necRate" defaultValue={portData.kpis.performance.necRate} className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" /></div>
                 <div className="space-y-1.5"><label className="text-xs text-slate-400 font-semibold uppercase">Ritmo Exc</label><input name="rhythm" defaultValue={portData.kpis.performance.rhythm} className="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" /></div>
              </div>
-             <div className="mt-6 text-right"><button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white text-sm px-6 py-2.5 rounded font-medium">Salvar</button></div>
+             <div className="mt-6 text-right"><button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white text-sm px-6 py-2.5 rounded font-medium">Salvar KPIs</button></div>
           </form>
         )}
 
@@ -1059,7 +1071,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
                         <button type="button" onClick={handleAddSubCargo} className="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded flex items-center gap-1"><Icons.Plus className="w-3 h-3"/> Adicionar Produto</button>
                      </div>
                      <div className="space-y-2">
-                        {editingLineUpItem.subCargos.map((sub, idx) => (
+                        {editingLineUpItem.subCargos && editingLineUpItem.subCargos.map((sub, idx) => (
                            <div key={idx} className="flex gap-2 items-center bg-slate-900/50 p-2 rounded border border-slate-800">
                               <div className="flex-1 space-y-1"><span className="text-[9px] text-slate-500 uppercase block">Quantidade</span><input name={`subCargo_${idx}_quantity`} defaultValue={sub.quantity} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white outline-none" placeholder="Qtd" type="number" step="0.001" /></div>
                               <div className="flex-[2] space-y-1"><span className="text-[9px] text-slate-500 uppercase block">Carga</span><input name={`subCargo_${idx}_cargo`} defaultValue={sub.cargo} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white outline-none" placeholder="Produto" /></div>
@@ -1069,7 +1081,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
                         ))}
                      </div>
                   </div>
-                  <div className="flex justify-end gap-3"><button type="submit" className="bg-green-600 hover:bg-green-500 text-white text-sm px-6 py-2.5 rounded font-bold shadow-lg flex items-center gap-2"><Icons.Check className="w-4 h-4" /> Salvar Alterações</button></div>
+                  <div className="flex justify-end gap-3"><button type="submit" className="bg-green-600 hover:bg-green-500 text-white text-sm px-6 py-2.5 rounded font-bold shadow-lg flex items-center gap-2"><Icons.Check className="w-4 h-4" /> Salvar no Banco</button></div>
                </form>
              ) : (
                <div className="bg-slate-800 rounded-xl border border-slate-700 p-6 shadow-lg">
@@ -1210,7 +1222,7 @@ const ControlRoom = ({ portData, setPortData }: { portData: PortData, setPortDat
                        </div>
                     </div>
 
-                    <div className="text-right pt-6"><button type="submit" className="bg-green-600 hover:bg-green-500 text-white text-sm px-10 py-3 rounded font-bold shadow-lg">Salvar Tudo</button></div>
+                    <div className="text-right pt-6"><button type="submit" className="bg-green-600 hover:bg-green-500 text-white text-sm px-10 py-3 rounded font-bold shadow-lg">Salvar Operação no Banco</button></div>
                  </div>
                );
              })()}
@@ -1280,12 +1292,12 @@ const LoginPage = ({ onLogin, users }: { onLogin: (u: User) => void, users: User
 }
 
 const ClientShipPage = ({ berth, onLogout, clientName }: { berth: Berth | undefined, onLogout: () => void, clientName?: string }) => {
-  if (!berth || !berth.ship) return <div className="min-h-screen bg-slate-950 flex items-center justify-center"><button onClick={onLogout} className="text-white">Voltar</button></div>;
+  if (!berth || !berth.ship) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-center p-8"><div className="space-y-4"><Icons.Anchor className="w-16 h-16 mx-auto opacity-20" /><p className="text-slate-500">Nenhum navio vinculado ao seu acesso no momento.</p><button onClick={onLogout} className="text-blue-500 font-bold underline">Sair</button></div></div>;
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col">
        <header className="bg-slate-900 border-b border-slate-800 px-8 py-4 flex justify-between items-center shadow-md">
           <div className="flex items-center gap-3"><div className="bg-blue-600 p-2 rounded-lg"><Icons.Anchor className="w-6 h-6 text-white" /></div><h1 className="text-xl font-bold text-white">PortOS Client</h1></div>
-          <button onClick={onLogout} className="text-slate-400 flex items-center gap-2"><Icons.Logout className="w-4 h-4" />Sair</button>
+          <button onClick={onLogout} className="text-slate-400 flex items-center gap-2 hover:text-white transition-colors"><Icons.Logout className="w-4 h-4" />Sair</button>
        </header>
        <main className="flex-1 p-8 overflow-auto">
           <div className="max-w-[1400px] mx-auto"><OperationsView portData={{ lastUpdated: new Date(), users: [], kpis: { volume: { budgeted: 0, accumulated: 0, trend: 0 }, performance: { realRate: 0, necRate: 0, rhythm: 0 } }, berths: [berth], storage: [], lineUp: [], aiSummary: null, isAiLoading: false }} onGenerateInsight={() => {}} /></div>
@@ -1294,35 +1306,31 @@ const ClientShipPage = ({ berth, onLogout, clientName }: { berth: Berth | undefi
   );
 }
 
-// INITIAL MOCK DATA
+// INITIAL MOCK DATA (Only used if DB is empty)
 const initialPortData: PortData = {
   lastUpdated: new Date(),
   users: [
     { id: '1', username: 'admin', password: '123', role: UserRole.ADMIN },
-    { id: '2', username: 'client', password: '123', role: UserRole.CLIENT, assignedBerthId: 'tgs-1-sul', clientName: 'Genco Shipping' }
   ],
   kpis: {
-    volume: { budgeted: 500, accumulated: 320, trend: 480 },
-    performance: { realRate: 1200, necRate: 1000, rhythm: 110 }
+    volume: { budgeted: 500, accumulated: 0, trend: 0 },
+    performance: { realRate: 0, necRate: 0, rhythm: 0 }
   },
   berths: [
-    { id: 'tgs-1-sul', name: 'TGS I SUL', status: 'occupied', ship: { name: 'MV Genco Pyrenees', etb: '10/10 08:00', ets: '12/10 18:00', manifest: 60, accumulated: 45, balance: 15, progress: 75, topStoppages: [{reason: 'Chuva', duration: 2.5}, {reason: 'Troca de Turno', duration: 0.5}], holds: [{id: 1, product: 'Soja', manifest: 12, accumulated: 12, balance: 0, status: 'completed'}, {id: 2, product: 'Milho', manifest: 15, accumulated: 10, balance: 5, status: 'working'}, {id: 3, product: 'Soja', manifest: 12, accumulated: 12, balance: 0, status: 'completed'}, {id: 4, product: 'Milho', manifest: 15, accumulated: 11, balance: 4, status: 'working'}, {id: 5, product: 'Soja', manifest: 6, accumulated: 0, balance: 6, status: 'waiting'}], tonnageList: [{product: 'Soja', shifts: {shift0713: 5, shift1319: 5, shift1901: 5, shift0107: 5}, accumulatedDay: 20, accumulatedShip: 24}], clientList: [{exporter: 'Cargill', product: 'Soja', manifested: 30, accumulated: 24}], shiftLogs: {date: '11/10', shift1: [{description: 'Chuva', start: '08:00', end: '09:00'}], shift2: []} } },
+    { id: 'tgs-1-sul', name: 'TGS I SUL', status: 'empty', ship: null },
     { id: 'tgs-1-norte', name: 'TGS I NORTE', status: 'empty', ship: null },
-    { id: 'tgs-2', name: 'TGS II', status: 'stopped', ship: { name: 'MV Star', etb: '11/10 14:00', ets: '14/10 10:00', manifest: 40, accumulated: 5, balance: 35, progress: 12, topStoppages: [], holds: [], tonnageList: [], clientList: [] } }
+    { id: 'tgs-2', name: 'TGS II', status: 'empty', ship: null }
   ],
   storage: [
-    { id: 'silo-1', name: 'Silo 01', type: 'silo', current: 45, capacity: 50, percent: 90 },
-    { id: 'silo-2', name: 'Silo 02', type: 'silo', current: 10, capacity: 50, percent: 20 },
+    { id: 'silo-1', name: 'Silo 01', type: 'silo', current: 0, capacity: 50, percent: 0 },
+    { id: 'silo-2', name: 'Silo 02', type: 'silo', current: 0, capacity: 50, percent: 0 },
     { id: 'silo-3', name: 'Silo 03', type: 'silo', current: 0, capacity: 50, percent: 0 },
-    { id: 'yard-1', name: 'Pátio A', type: 'yard', current: 80, capacity: 100, percent: 80 },
-    { id: 'wh-1', name: 'Armazém 1', type: 'warehouse', current: 85, capacity: 100, percent: 85, subUnits: [{id: 'bay-1', name: 'Baia 01', current: 20, capacity: 25}, {id: 'bay-2', name: 'Baia 02', current: 25, capacity: 25}, {id: 'bay-3', name: 'Baia 03', current: 20, capacity: 25}, {id: 'bay-4', name: 'Baia 04', current: 20, capacity: 25}] },
+    { id: 'yard-1', name: 'Pátio A', type: 'yard', current: 0, capacity: 100, percent: 0 },
+    { id: 'wh-1', name: 'Armazém 1', type: 'warehouse', current: 0, capacity: 100, percent: 0, subUnits: [{id: 'bay-1', name: 'Baia 01', current: 0, capacity: 25}, {id: 'bay-2', name: 'Baia 02', current: 0, capacity: 25}, {id: 'bay-3', name: 'Baia 03', current: 0, capacity: 25}, {id: 'bay-4', name: 'Baia 04', current: 0, capacity: 25}] },
     { id: 'wh-2', name: 'Armazém 2', type: 'warehouse', current: 0, capacity: 100, percent: 0, subUnits: [{id: 'bay-5', name: 'Baia 05', current: 0, capacity: 25}, {id: 'bay-6', name: 'Baia 06', current: 0, capacity: 25}, {id: 'bay-7', name: 'Baia 07', current: 0, capacity: 25}, {id: 'bay-8', name: 'Baia 08', current: 0, capacity: 25}] },
     { id: 'wh-3', name: 'Armazém 3', type: 'warehouse', current: 0, capacity: 125, percent: 0, subUnits: [{id: 'bay-9', name: 'Baia 09', current: 0, capacity: 25}, {id: 'bay-10', name: 'Baia 10', current: 0, capacity: 25}, {id: 'bay-11', name: 'Baia 11', current: 0, capacity: 25}, {id: 'bay-12', name: 'Baia 12', current: 0, capacity: 25}, {id: 'bay-13', name: 'Baia 13', current: 0, capacity: 25}] }
   ],
-  lineUp: [
-    { id: '1', berthId: 'tgs-1-sul', vessel: 'MV Genco Pyrenees', category: 'Panamax', eta: '10/10', etb: '10/10', etc: '12/10', waitingDays: 0, totalQuantity: 60, draft: 11.5, agent: 'Liss', status: 'Berthed', subCargos: [{quantity: 60, cargo: 'Soja/Milho', consignee: 'Cargill'}] },
-    { id: '2', berthId: 'tgs-1-sul', vessel: 'MV Future', category: 'Handymax', eta: '13/10', etb: '13/10', etc: '15/10', waitingDays: 1, totalQuantity: 35, draft: 10.8, agent: 'Wilson Sons', status: 'Expected', subCargos: [{quantity: 35, cargo: 'Farelo', consignee: 'Bunge'}] }
-  ],
+  lineUp: [],
   aiSummary: null,
   isAiLoading: false
 };
@@ -1331,15 +1339,55 @@ const App = () => {
   const [user, setUser] = useState<User | null>(null);
   const [portData, setPortData] = useState<PortData>(initialPortData);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [isInitializing, setIsInitializing] = useState(true);
 
+  // FETCH ALL DATA ON LOAD
   useEffect(() => {
     const fetchData = async () => {
-      const { data: users } = await supabase.from('app_users').select('*');
-      if (users && users.length > 0) {
-        const mappedUsers: User[] = users.map((u: any) => ({
+      try {
+        setIsInitializing(true);
+        
+        // 1. Fetch Users
+        const { data: users } = await supabase.from('app_users').select('*');
+        const mappedUsers: User[] = (users || []).map((u: any) => ({
              id: u.id, username: u.username, password: u.password, role: u.role as any, assignedBerthId: u.assigned_berth_id, clientName: u.client_name
         }));
-        setPortData(prev => ({ ...prev, users: [...prev.users, ...mappedUsers.filter(mu => !prev.users.find(pu => pu.id === mu.id))] }));
+
+        // 2. Fetch KPIs
+        const { data: kpiData } = await supabase.from('kpis').select('*').single();
+        const currentKpis: KPI = kpiData ? { volume: kpiData.volume, performance: kpiData.performance } : initialPortData.kpis;
+
+        // 3. Fetch Berths
+        const { data: berthsData } = await supabase.from('berths').select('*');
+        const currentBerths: Berth[] = berthsData && berthsData.length > 0 
+            ? berthsData.map((b: any) => ({ id: b.id, name: b.name, status: b.status, ship: b.ship_data }))
+            : initialPortData.berths;
+
+        // 4. Fetch Storage
+        const { data: storageData } = await supabase.from('storage').select('*');
+        const currentStorage: StorageUnit[] = storageData && storageData.length > 0
+            ? storageData.map((s: any) => s.data)
+            : initialPortData.storage;
+
+        // 5. Fetch Lineup
+        const { data: lineupData } = await supabase.from('lineups').select('*');
+        const currentLineup: LineUpItem[] = lineupData && lineupData.length > 0
+            ? lineupData.map((l: any) => l.data)
+            : [];
+
+        setPortData({
+          ...initialPortData,
+          users: mappedUsers.length > 0 ? mappedUsers : initialPortData.users,
+          kpis: currentKpis,
+          berths: currentBerths,
+          storage: currentStorage,
+          lineUp: currentLineup
+        });
+
+      } catch (err) {
+        console.error("Erro ao carregar dados do banco:", err);
+      } finally {
+        setIsInitializing(false);
       }
     };
     fetchData();
@@ -1351,23 +1399,42 @@ const App = () => {
      setPortData(prev => ({ ...prev, aiSummary: insight, isAiLoading: false }));
   };
 
+  if (isInitializing) {
+     return (
+       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8 text-center">
+          <Icons.Anchor className="w-16 h-16 text-blue-600 animate-bounce mb-4" />
+          <h2 className="text-white text-xl font-bold">Conectando ao Porto...</h2>
+          <p className="text-slate-500 mt-2">Sincronizando dados operacionais em tempo real.</p>
+       </div>
+     );
+  }
+
   if (!user) return <LoginPage onLogin={setUser} users={portData.users} />;
-  if (user.role === UserRole.CLIENT) return <ClientShipPage berth={portData.berths.find(b => b.id === user.assignedBerthId)} onLogout={() => setUser(null)} clientName={user.clientName} />;
+  
+  if (user.role === UserRole.CLIENT) {
+    const clientBerth = portData.berths.find(b => b.id === user.assignedBerthId);
+    return <ClientShipPage berth={clientBerth} onLogout={() => setUser(null)} clientName={user.clientName} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 flex text-slate-200 font-sans">
        <aside className="w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex flex-col py-6 px-4">
          <div className="flex items-center gap-3 mb-10"><div className="bg-blue-600 p-2 rounded-xl"><Icons.Anchor className="w-6 h-6 text-white" /></div><span className="text-xl font-bold hidden lg:block">PortOS</span></div>
          <nav className="flex-1 space-y-2">
-             <button onClick={() => setActiveTab('dashboard')} className={`w-full flex items-center gap-3 p-3 rounded-xl ${activeTab === 'dashboard' ? 'bg-blue-600' : 'hover:bg-slate-800'}`}><Icons.Dashboard className="w-5 h-5" /><span className="hidden lg:block">Operações</span></button>
-             <button onClick={() => setActiveTab('lineup')} className={`w-full flex items-center gap-3 p-3 rounded-xl ${activeTab === 'lineup' ? 'bg-blue-600' : 'hover:bg-slate-800'}`}><Icons.List className="w-5 h-5" /><span className="hidden lg:block">Line Up</span></button>
-             <button onClick={() => setActiveTab('storage')} className={`w-full flex items-center gap-3 p-3 rounded-xl ${activeTab === 'storage' ? 'bg-blue-600' : 'hover:bg-slate-800'}`}><Icons.Warehouse className="w-5 h-5" /><span className="hidden lg:block">Estoque</span></button>
-             <button onClick={() => setActiveTab('control')} className={`w-full flex items-center gap-3 p-3 rounded-xl ${activeTab === 'control' ? 'bg-blue-600' : 'hover:bg-slate-800'}`}><Icons.Settings className="w-5 h-5" /><span className="hidden lg:block">Controle</span></button>
+             <button onClick={() => setActiveTab('dashboard')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeTab === 'dashboard' ? 'bg-blue-600 shadow-lg shadow-blue-900/20' : 'hover:bg-slate-800 text-slate-400 hover:text-white'}`}><Icons.Dashboard className="w-5 h-5" /><span className="hidden lg:block">Operações</span></button>
+             <button onClick={() => setActiveTab('lineup')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeTab === 'lineup' ? 'bg-blue-600 shadow-lg shadow-blue-900/20' : 'hover:bg-slate-800 text-slate-400 hover:text-white'}`}><Icons.List className="w-5 h-5" /><span className="hidden lg:block">Line Up</span></button>
+             <button onClick={() => setActiveTab('storage')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeTab === 'storage' ? 'bg-blue-600 shadow-lg shadow-blue-900/20' : 'hover:bg-slate-800 text-slate-400 hover:text-white'}`}><Icons.Warehouse className="w-5 h-5" /><span className="hidden lg:block">Estoque</span></button>
+             <button onClick={() => setActiveTab('control')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeTab === 'control' ? 'bg-blue-600 shadow-lg shadow-blue-900/20' : 'hover:bg-slate-800 text-slate-400 hover:text-white'}`}><Icons.Settings className="w-5 h-5" /><span className="hidden lg:block">Controle</span></button>
          </nav>
-         <button onClick={() => setUser(null)} className="flex items-center gap-3 p-3 text-slate-400 hover:text-white"><Icons.Logout className="w-5 h-5" /><span className="hidden lg:block">Sair</span></button>
+         <button onClick={() => setUser(null)} className="flex items-center gap-3 p-3 text-slate-400 hover:text-red-400 transition-colors mt-auto border-t border-slate-800/50 pt-6"><Icons.Logout className="w-5 h-5" /><span className="hidden lg:block font-medium">Sair</span></button>
        </aside>
        <main className="flex-1 overflow-auto bg-slate-950 p-8">
-            <header className="flex justify-between items-center mb-8"><div><h2 className="text-2xl font-bold">{activeTab === 'dashboard' ? 'Dashboard' : activeTab === 'lineup' ? 'Line Up' : activeTab === 'storage' ? 'Estoque' : 'Controle'}</h2></div></header>
+            <header className="flex justify-between items-center mb-8">
+               <div>
+                  <h2 className="text-3xl font-black text-white tracking-tight">{activeTab === 'dashboard' ? 'Painel de Operações' : activeTab === 'lineup' ? 'Grade de Atracação (Line Up)' : activeTab === 'storage' ? 'Monitoramento de Estoque' : 'Sala de Controle e Gestão'}</h2>
+                  <p className="text-slate-500 text-sm mt-1">Status do Porto em tempo real • Última sincronização: {portData.lastUpdated.toLocaleTimeString()}</p>
+               </div>
+            </header>
             {activeTab === 'dashboard' && <OperationsView portData={portData} onGenerateInsight={handleGenerateInsight} />}
             {activeTab === 'lineup' && <LineUpView lineUp={portData.lineUp} />}
             {activeTab === 'storage' && <StorageView portData={portData} />}
