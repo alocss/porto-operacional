@@ -1,20 +1,19 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Porto Operacional — Painel de Indicadores Portuários
 
-# Run and deploy your AI Studio app
+Dashboard web para acompanhamento de operações portuárias: indicadores de atracação, movimentação e tempos operacionais em uma tela só, pensado para uso em centro de controle operacional.
 
-This contains everything you need to run your app locally.
+## Stack
+- React + TypeScript (Vite)
+- Componentização por indicadores e rotas de painel
+- Consumo de dados via serviços tipados
 
-View your app in AI Studio: https://ai.studio/apps/drive/1AFx0YIFsFJpc6KlM-bZdQLfUjugYvnUi
+## O que o projeto demonstra
+- Modelagem de indicadores operacionais reais em interface web
+- Organização de um front-end de painel com múltiplas visões
+- Tipagem forte de ponta a ponta com TypeScript
 
-## Run Locally
+## Status
+Projeto de portfólio. Foi desenvolvido a partir de um problema real de operação portuária e não está mais em operação ativa.
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+---
+Desenvolvido por Alex Ribeiro · Desenvolve Tech
